@@ -9,3 +9,10 @@ mlartifacts/
 TRASH/
 TRASH-FILES.md
 .claude/
+
+reports/local/
+*.tfstate*
+.terraform/
+*.tfvars
+*.backend.hcl
+kubeconfig*

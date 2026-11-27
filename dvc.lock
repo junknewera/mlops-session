@@ -169,3 +169,36 @@ stages:
       hash: md5
       md5: 94eb4e6e87414d3739641469727f8cc3
       size: 193
+  scoring:
+    cmd: >-
+      python -m scoring.train --out models/scoring-a &&
+      python -m scoring.train --out models/scoring-b --seed 73 --epochs 16
+    deps:
+    - path: data/processed
+      hash: md5
+      md5: 805aed97e3d7e1a6ba8cc104bed6379e.dir
+      size: 2696295
+      nfiles: 2
+    - path: requirements-scoring.txt
+      hash: md5
+      md5: 45c28d9a79db2443bd00486eb8952ad0
+      size: 147
+    - path: scoring/runtime.py
+      hash: md5
+      md5: 53a0542e3a04b95ac07b2b8614882bd6
+      size: 1661
+    - path: scoring/train.py
+      hash: md5
+      md5: 00b8c129190cd1320deacf64fa07cd2c
+      size: 3835
+    outs:
+    - path: models/scoring-a
+      hash: md5
+      md5: dc63c4168dc9fa21b6f754c8b8332c6e.dir
+      size: 115377
+      nfiles: 4
+    - path: models/scoring-b
+      hash: md5
+      md5: ee4e9476effefacbea94a3edf4813b8c.dir
+      size: 115377
+      nfiles: 4

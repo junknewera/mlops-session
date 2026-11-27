@@ -35,3 +35,16 @@ stages:
     plots:
       - reports/figures/roc_curve.png:
           cache: false
+
+  scoring:
+    cmd: >-
+      python -m scoring.train --out models/scoring-a
+      && python -m scoring.train --out models/scoring-b --seed 73 --epochs 16
+    deps:
+      - data/processed
+      - scoring/train.py
+      - scoring/runtime.py
+      - requirements-scoring.txt
+    outs:
+      - models/scoring-a
+      - models/scoring-b
