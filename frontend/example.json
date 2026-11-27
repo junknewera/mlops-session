@@ -1,0 +1,28 @@
+{
+  "application_id": "demo-001",
+  "features": {
+    "LIMIT_BAL": 70000,
+    "SEX": 1,
+    "EDUCATION": 2,
+    "MARRIAGE": 2,
+    "AGE": 44,
+    "PAY_1": 2,
+    "PAY_2": 2,
+    "PAY_3": 2,
+    "PAY_4": 2,
+    "PAY_5": 2,
+    "PAY_6": 2,
+    "BILL_AMT1": 43314,
+    "BILL_AMT2": 44325,
+    "BILL_AMT3": 45375,
+    "BILL_AMT4": 44350,
+    "BILL_AMT5": 46996,
+    "BILL_AMT6": 47951,
+    "PAY_AMT1": 2025,
+    "PAY_AMT2": 2051,
+    "PAY_AMT3": 0,
+    "PAY_AMT4": 3697,
+    "PAY_AMT5": 1853,
+    "PAY_AMT6": 1910
+  }
+}

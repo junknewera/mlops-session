@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кредитный скоринг</title>
+<h1>Кредитный скоринг</h1>
+<p>Учебный сервис. Не используйте реальные данные клиентов.</p>
+<form id="score">
+ <label>Токен API (если включена авторизация) <input id="token" type="password" autocomplete="off"></label>
+ <p>Тестовая заявка в JSON</p>
+ <textarea id="payload" rows="20" cols="56" required></textarea>
+ <p><button>Получить оценку</button></p>
+</form>
+<pre id="result" aria-live="polite"></pre>
+<script src="/app.js" defer></script>
+</html>

@@ -1,6 +1,7 @@
 .venv
 .git
-.dvc
+.dvc/**
+!.dvc/config
 data
 mlruns
 mlflow.db
@@ -9,3 +10,8 @@ reports
 tests
 TRASH
 **/__pycache__
+
+models/model.joblib
+models/**/weights.pt
+**/*img7.png
+**/*img8.png
