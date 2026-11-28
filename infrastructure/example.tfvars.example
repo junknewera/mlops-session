@@ -1,0 +1,7 @@
+name               = "scoring-staging"
+folder_id          = "replace-me"
+artifact_bucket    = "replace-with-globally-unique-name"
+zone               = "ru-central1-a"
+api_cidrs          = ["203.0.113.25/32"]
+kubernetes_version = "1.34"
+gpu_count          = 0
