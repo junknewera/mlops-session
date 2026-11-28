@@ -1,0 +1,15 @@
+images:
+  api: scoring-api:local
+  frontend: scoring-frontend:local
+replicas: 2
+abPercentB: 0
+modelPrecision: fp32
+secretName: scoring-auth
+imagePullSecret: ""
+monitoringNamespace: monitoring
+nodeSelector: {workload: cpu}
+ingress:
+  enabled: false
+  className: traefik
+  host: scoring.example.invalid
+  tlsSecret: scoring-tls
