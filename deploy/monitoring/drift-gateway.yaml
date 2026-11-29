@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: drift-gateway, namespace: monitoring}
+spec:
+  selector: {matchLabels: {app: drift-gateway}}
+  template:
+    metadata: {labels: {app: drift-gateway}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: gateway
+          image: prom/pushgateway:v1.11.1
+          ports: [{name: http, containerPort: 9091}]
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: drift-gateway, namespace: monitoring, labels: {app: drift-gateway}}
+spec:
+  selector: {app: drift-gateway}
+  ports: [{name: http, port: 9091}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: drift-gateway, namespace: monitoring}
+spec:
+  selector: {matchLabels: {app: drift-gateway}}
+  endpoints: [{port: http, honorLabels: true}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: drift-gateway, namespace: monitoring}
+spec:
+  podSelector: {matchLabels: {app: drift-gateway}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: airflow}}
+      ports: [{protocol: TCP, port: 9091}]

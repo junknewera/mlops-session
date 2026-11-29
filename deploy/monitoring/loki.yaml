@@ -1,0 +1,35 @@
+deploymentMode: SingleBinary
+loki:
+  auth_enabled: false
+  commonConfig: {replication_factor: 1}
+  storage: {type: filesystem}
+  schemaConfig:
+    configs:
+      - from: "2024-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index: {prefix: index_, period: 24h}
+  limits_config: {retention_period: 168h}
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  rulerConfig:
+    storage: {type: local, local: {directory: /etc/loki/alerts}}
+    rule_path: /tmp/loki-rules
+    alertmanager_url: http://prom-kube-prometheus-stack-alertmanager:9093
+    enable_alertmanager_v2: true
+singleBinary:
+  replicas: 1
+  persistence: {enabled: true, size: 10Gi}
+  extraVolumeMounts:
+    - {name: alerts, mountPath: /etc/loki/alerts/fake, readOnly: true}
+  extraVolumes:
+    - name: alerts
+      configMap: {name: scoring-loki-rules}
+backend: {replicas: 0}
+read: {replicas: 0}
+write: {replicas: 0}
+chunksCache: {enabled: false}
+resultsCache: {enabled: false}
+gateway: {enabled: false}

@@ -1,0 +1,60 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: {name: scoring-api, namespace: monitoring}
+spec:
+  namespaceSelector: {matchNames: [scoring-staging, scoring-production]}
+  selector: {matchLabels: {app.kubernetes.io/name: api}}
+  endpoints: [{port: http, path: /metrics, interval: 30s}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: scoring-loki-rules, namespace: monitoring}
+data:
+  scoring.yaml: |
+    groups:
+      - name: scoring-logs
+        rules:
+          - alert: ScoringInferenceErrorsInLogs
+            expr: sum by (namespace) (count_over_time({app="scoring-api"} |= `"status": "error"` [5m])) > 5
+            for: 2m
+            labels: {severity: warning}
+            annotations:
+              summary: "Scoring logged more than 5 inference errors"
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: scoring, namespace: monitoring}
+spec:
+  groups:
+    - name: scoring
+      rules:
+        - alert: ScoringHighErrorRate
+          expr: |
+            sum by(namespace)(rate(scoring_predictions_total{status="error"}[5m])) /
+            sum by(namespace)(rate(scoring_predictions_total[5m])) > 0.05
+            and sum by(namespace)(increase(scoring_predictions_total[5m])) > 30
+          for: 5m
+          labels: {severity: critical}
+          annotations: {summary: "More than 5% inference errors"}
+        - alert: ScoringHighLatency
+          expr: |
+            histogram_quantile(0.95, sum by(namespace, le)(rate(scoring_prediction_seconds_bucket[5m]))) > 0.1
+            and sum by(namespace)(increase(scoring_prediction_seconds_count[5m])) > 30
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: "Inference p95 over 100 ms"}
+        - alert: ScoringDataDrift
+          expr: scoring_data_drift_share >= 0.25 and on(environment) (time() - scoring_drift_timestamp_seconds < 7200)
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: "Drift on a quarter of the monitored columns"}
+        - alert: ScoringModelDecay
+          expr: (scoring_model_decay == 1 or scoring_concept_drift_signal == 1) and on(environment) (time() - scoring_drift_timestamp_seconds < 7200)
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: "Review mature labels and model performance"}
+        - alert: ScoringDriftReportStale
+          expr: time() - scoring_drift_timestamp_seconds > 7200
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: "No fresh drift report for two hours"}
