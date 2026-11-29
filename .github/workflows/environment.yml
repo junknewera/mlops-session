@@ -1,0 +1,58 @@
+name: Kubernetes environment
+on:
+  workflow_call:
+    inputs:
+      environment: {type: string, required: true}
+      action: {type: string, required: true}
+      api: {type: string, default: ''}
+      frontend: {type: string, default: ''}
+permissions:
+  contents: read
+jobs:
+  release:
+    environment: ${{ inputs.environment }}
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    env:
+      NAMESPACE: scoring-${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.34.1
+      - name: Configure namespace-scoped kubeconfig
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          umask 077
+          test -n "$KUBE_CONFIG"
+          printf '%s' "$KUBE_CONFIG" > "$RUNNER_TEMP/scoring.kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/scoring.kubeconfig" >> "$GITHUB_ENV"
+      - name: Atomic release
+        if: inputs.action == 'deploy'
+        env:
+          API_IMAGE: ${{ inputs.api }}
+          FRONTEND_IMAGE: ${{ inputs.frontend }}
+          HOST: ${{ vars.SCORING_HOST }}
+          AB_PERCENT: ${{ vars.AB_PERCENT_B || '0' }}
+          PULL_SECRET: ${{ vars.IMAGE_PULL_SECRET }}
+        run: |
+          set -euo pipefail
+          [[ "$API_IMAGE" == ghcr.io/*@sha256:* && "$FRONTEND_IMAGE" == ghcr.io/*@sha256:* ]]
+          args=(--set-string "images.api=$API_IMAGE,images.frontend=$FRONTEND_IMAGE" --set "abPercentB=$AB_PERCENT")
+          if [[ -n "$HOST" ]]; then args+=(--set ingress.enabled=true --set-string "ingress.host=$HOST"); fi
+          if [[ -n "$PULL_SECRET" ]]; then args+=(--set-string "imagePullSecret=$PULL_SECRET"); fi
+          scripts/release.sh "$NAMESPACE" "${args[@]}"
+      - name: Verify live deployment
+        if: inputs.action == 'monitor'
+        run: |
+          set -euo pipefail
+          kubectl -n "$NAMESPACE" rollout status deployment/api --timeout=90s
+          kubectl -n "$NAMESPACE" rollout status deployment/frontend --timeout=90s
+          helm test credit-scoring -n "$NAMESPACE" --timeout 2m
+          kubectl -n "$NAMESPACE" get deployments,pods
+      - name: Remove kubeconfig
+        if: always()
+        run: rm -f "$RUNNER_TEMP/scoring.kubeconfig"

@@ -1,0 +1,158 @@
+name: Scoring delivery
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scoring-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements-scoring.txt requests xlrd great-expectations pyyaml 'dvc==3.67.1'
+      - name: Resolve the model bundle
+        env:
+          DVC_REMOTE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DVC_REMOTE || '' }}
+          DVC_AWS_CREDENTIALS: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.DVC_AWS_CREDENTIALS || '' }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DVC_REMOTE" ]]; then
+            dvc repro scoring
+            docker build -f deploy/docker/backend.Dockerfile -t scoring-api:ci .
+          else
+            test -n "$DVC_AWS_CREDENTIALS"
+            pip install 'dvc[s3]==3.67.1'
+            umask 077
+            config=$(mktemp "$RUNNER_TEMP/dvc-credentials.XXXXXX")
+            trap 'rm -f "$config"' EXIT
+            printf '%s\n' "$DVC_AWS_CREDENTIALS" > "$config"
+            unset DVC_AWS_CREDENTIALS
+            dvc repro prepare
+            dvc remote add --local release "$DVC_REMOTE"
+            dvc remote modify --local release endpointurl https://storage.yandexcloud.net
+            AWS_SHARED_CREDENTIALS_FILE="$config" dvc pull --no-run-cache -r release scoring
+            docker build -f deploy/docker/backend.Dockerfile -t scoring-api:ci \
+              --build-arg DVC_SOURCE=remote --build-arg "DVC_REMOTE=$DVC_REMOTE" \
+              --secret "id=aws,src=$config" .
+            chmod -R a+rX models/scoring-a models/scoring-b data/processed/test.csv
+            umask 022
+          fi
+          docker build -f deploy/docker/frontend.Dockerfile -t scoring-frontend:ci .
+          docker save scoring-api:ci scoring-frontend:ci | gzip > images.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: images.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conversion-inputs
+          path: |
+            models/scoring-a
+            models/scoring-b
+            data/processed/test.csv
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: conversion-inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+      - run: pip install -r requirements-scoring.txt 'httpx==0.28.1' 'pytest==8.4.2'
+      - run: |
+          python -m scoring.validate
+          python -m scoring.validate --model models/scoring-b --incumbent models/scoring-a
+          python -m pytest -q checks
+          docker load -i images.tar.gz
+          docker run --rm --entrypoint python scoring-api:ci -c 'from pathlib import Path; from scoring.runtime import open_model; assert open_model(Path("models/scoring-a"))'
+      - name: Scan images and repository
+        env:
+          TRIVY: aquasec/trivy:0.69.3
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" "$TRIVY" fs --scanners secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --skip-dirs /repo/.git /repo
+          for image in scoring-api:ci scoring-frontend:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image \
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
+          done
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_DEPLOY == 'true'
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.push.outputs.api }}
+      frontend: ${{ steps.push.outputs.frontend }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: images
+      - id: push
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          docker load -i images.tar.gz
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for component in api frontend; do
+            repo="ghcr.io/${GITHUB_REPOSITORY,,}/scoring-$component"
+            docker tag "scoring-$component:ci" "$repo:$GITHUB_SHA"
+            docker push "$repo:$GITHUB_SHA"
+            digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$repo:$GITHUB_SHA")
+            [[ "$digest" == "$repo@sha256:"* ]]
+            echo "$component=$digest" >> "$GITHUB_OUTPUT"
+          done
+
+  deploy-staging:
+    needs: publish
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: staging
+      action: deploy
+      api: ${{ needs.publish.outputs.api }}
+      frontend: ${{ needs.publish.outputs.frontend }}
+    secrets: inherit
+
+  monitor-staging:
+    needs: deploy-staging
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: staging
+      action: monitor
+    secrets: inherit
+
+  deploy-production:
+    needs: [publish, monitor-staging]
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: production
+      action: deploy
+      api: ${{ needs.publish.outputs.api }}
+      frontend: ${{ needs.publish.outputs.frontend }}
+    secrets: inherit
+
+  monitor-production:
+    needs: deploy-production
+    uses: ./.github/workflows/environment.yml
+    with:
+      environment: production
+      action: monitor
+    secrets: inherit
