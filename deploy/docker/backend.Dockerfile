@@ -25,6 +25,11 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements-serving.txt
 
 FROM python:3.13-slim
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade libzstd1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.13/ensurepip
 COPY --from=deps /install /usr/local
 COPY --from=artifacts /release models/
 COPY scoring/ scoring/
