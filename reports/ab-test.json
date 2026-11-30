@@ -1,0 +1,26 @@
+{
+  "data_sha256": "192a2fb4229bbe07d95a0e7dbf3ab058df3a3946eb69287346c74e372c1f0885",
+  "rows": 5993,
+  "percent_b": 25,
+  "model_precision": "fp32",
+  "groups": {
+    "a": {
+      "model_version": "f18229ca88a6e227",
+      "rows": 4502,
+      "defaults": 989,
+      "default_rate": 0.21968014215904041,
+      "roc_auc": 0.7623050826383126,
+      "pr_auc_ap": 0.520376540754798,
+      "brier": 0.13890587816869046
+    },
+    "b": {
+      "model_version": "101903133a2ed360",
+      "rows": 1491,
+      "defaults": 337,
+      "default_rate": 0.2260228034875922,
+      "roc_auc": 0.761760153047843,
+      "pr_auc_ap": 0.5628681812817069,
+      "brier": 0.1367038554182261
+    }
+  }
+}

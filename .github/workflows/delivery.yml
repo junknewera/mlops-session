@@ -79,8 +79,13 @@ jobs:
           python -m scoring.validate
           python -m scoring.validate --model models/scoring-b --incumbent models/scoring-a
           python -m pytest -q checks
+          python -m scoring.ab --out "$RUNNER_TEMP/ab-test.json"
           docker load -i images.tar.gz
           docker run --rm --entrypoint python scoring-api:ci -c 'from pathlib import Path; from scoring.runtime import open_model; assert open_model(Path("models/scoring-a"))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ab-evaluation
+          path: ${{ runner.temp }}/ab-test.json
       - name: Scan images and repository
         env:
           TRIVY: aquasec/trivy:0.69.3
