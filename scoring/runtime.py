@@ -1,4 +1,5 @@
 import json
+import os
 from hashlib import sha256
 
 import numpy as np
@@ -10,6 +11,13 @@ FEATURES = ('LIMIT_BAL', 'SEX', 'EDUCATION', 'MARRIAGE', 'AGE',
             *(f'PAY_AMT{i}' for i in range(1, 7)))
 TARGET = 'default'
 THRESHOLD = 0.5
+
+
+def model_precision():
+    precision = os.getenv('MODEL_PRECISION', 'fp32')
+    if precision not in {'fp32', 'int8'}:
+        raise ValueError('MODEL_PRECISION must be fp32 or int8')
+    return precision
 
 
 def matrix(frame):
@@ -45,3 +53,9 @@ def probabilities(session, x):
     if not np.isfinite(y).all() or (y < 0).any() or (y > 1).any():
         raise ValueError('invalid model output')
     return y
+
+
+def request_probabilities(session, x):
+    # API принимает по одной заявке, а динамический INT8 зависит от состава пакета.
+    return np.fromiter((probabilities(session, row[None, :])[0] for row in x),
+                       dtype=np.float32, count=len(x))

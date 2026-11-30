@@ -6,13 +6,13 @@ import pandas as pd
 from evidently import DataDefinition, Dataset, Report
 from evidently.presets import DataDriftPreset
 
-from scoring.runtime import FEATURES, TARGET, matrix, open_model, probabilities
+from scoring.runtime import FEATURES, TARGET, matrix, model_precision, open_model, request_probabilities
 from scoring.validate import quality
 
 
 def window(frame, session):
     x = matrix(frame)
-    scores = probabilities(session, x)
+    scores = request_probabilities(session, x)
     tab = frame.loc[:, list(FEATURES)].copy()
     tab['score'] = scores
     return tab, scores
@@ -38,7 +38,8 @@ def labeled(frame, scores):
 def monitor(reference, current, model, out):
     if min(len(reference), len(current)) < 200:
         raise ValueError('need at least 200 rows per window')
-    session, version = open_model(model)
+    precision = model_precision()
+    session, version = open_model(model, int8=precision == 'int8')
     ref, rp = window(reference, session)
     cur, cp = window(current, session)
     categorical = ['SEX', 'EDUCATION', 'MARRIAGE', *(f'PAY_{i}' for i in range(1, 7))]
@@ -51,7 +52,7 @@ def monitor(reference, current, model, out):
     entry = next(m for m in payload['metrics'] if 'share' in m.get('value', {}))
     share = entry['value']['share']
     a, b = labeled(reference, rp), labeled(current, cp)
-    d = {'model_version': version, 'current_rows': len(cur), 'drift_share': share,
+    d = {'model_version': version, 'model_precision': precision, 'current_rows': len(cur), 'drift_share': share,
          'data_drift': share >= .25, 'baseline': a, 'current': b,
          'model_decay': None, 'concept_drift_signal': None}
     if a and b and min(a['label_coverage'], b['label_coverage']) >= .8:

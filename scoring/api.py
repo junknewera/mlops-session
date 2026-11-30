@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from scoring.runtime import FEATURES, THRESHOLD, open_model, probabilities
+from scoring.runtime import FEATURES, THRESHOLD, model_precision, open_model, probabilities
 
 REQ = Counter('scoring_predictions_total', 'Prediction requests', ['variant', 'status'])
 LAT = Histogram('scoring_prediction_seconds', 'Prediction duration', ['variant'],
@@ -43,7 +43,7 @@ async def lifespan(app):
     percent = int(os.getenv('AB_PERCENT_B', '0'))
     if not 0 <= percent <= 100:
         raise ValueError('AB_PERCENT_B outside 0..100')
-    opts = {'int8': os.getenv('MODEL_PRECISION', 'int8') == 'int8',
+    opts = {'int8': model_precision() == 'int8',
             'provider': os.getenv('ORT_PROVIDER', 'CPUExecutionProvider'),
             'threads': int(os.getenv('ORT_THREADS', '1'))}
     models = {'a': open_model(Path(os.getenv('MODEL_A', 'models/scoring-a')), **opts)}

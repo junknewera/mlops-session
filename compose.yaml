@@ -5,6 +5,7 @@ services:
       dockerfile: deploy/docker/backend.Dockerfile
     environment:
       AB_PERCENT_B: "25"
+      MODEL_PRECISION: "${MODEL_PRECISION:-int8}"
     ports: ["127.0.0.1:8000:8000"]
   frontend:
     build:
@@ -22,5 +23,6 @@ services:
       - ./reports/local/modelops:/opt/modelops
     environment:
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      MODEL_PRECISION: "${MODEL_PRECISION:-int8}"
     command: standalone
     ports: ["127.0.0.1:8793:8080"]

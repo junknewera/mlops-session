@@ -54,7 +54,18 @@ spec:
           labels: {severity: warning}
           annotations: {summary: "Review mature labels and model performance"}
         - alert: ScoringDriftReportStale
-          expr: time() - scoring_drift_timestamp_seconds > 7200
+          expr: |
+            label_replace(
+              max by (namespace) (
+                kube_deployment_spec_replicas{deployment="api", namespace=~"scoring-(staging|production)"} > 0
+              ),
+              "environment", "$1", "namespace", "scoring-(staging|production)"
+            )
+            unless on (environment) (
+              (time() - scoring_drift_timestamp_seconds{job="scoring-drift"} < 7200)
+              and on (environment)
+              (time() - scoring_drift_window_timestamp_seconds{job="scoring-drift"} < 7200)
+            )
           for: 5m
           labels: {severity: warning}
-          annotations: {summary: "No fresh drift report for two hours"}
+          annotations: {summary: "Drift report or input window is missing or at least two hours old"}

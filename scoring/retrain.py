@@ -16,13 +16,27 @@ def paths():
     return Path(os.getenv('MODELOPS_ROOT', 'reports/local/modelops'))
 
 
-def publish_metrics(summary):
+def window_seen_at(root, current_hash):
+    state = root / 'last-window.json'
+    previous = json.loads(state.read_text()) if state.exists() else {}
+    if previous.get('current_sha256') == current_hash:
+        return previous['observed_at']
+    observed_at = time()
+    with TemporaryDirectory(dir=root) as tmp:
+        temp = Path(tmp) / state.name
+        temp.write_text(json.dumps({'current_sha256': current_hash, 'observed_at': observed_at}) + '\n')
+        temp.replace(state)
+    return observed_at
+
+
+def publish_metrics(summary, observed_at):
     gateway = os.getenv('PUSHGATEWAY_URL')
     if not gateway:
         return
     registry = CollectorRegistry()
     values = {'data_drift_share': summary['drift_share'], 'model_decay': summary['model_decay'],
-              'concept_drift_signal': summary['concept_drift_signal'], 'drift_timestamp_seconds': time()}
+              'concept_drift_signal': summary['concept_drift_signal'], 'drift_timestamp_seconds': time(),
+              'drift_window_timestamp_seconds': observed_at}
     for key, value in values.items():
         if value is not None:
             Gauge(f'scoring_{key}', key, registry=registry).set(value)
@@ -40,12 +54,13 @@ def inspect(force=False):
         raise ValueError('invalid snapshot id')
     folder = root / 'snapshots' / version
     hashes = {name: digest(folder / f'{name}.csv') for name in ('train', 'eval', 'current')}
+    observed_at = window_seen_at(root, hashes['current'])
     incumbent = Path(os.getenv('INCUMBENT_DIR', 'models/scoring-a'))
     state = root / 'last-approved.json'
     prior = json.loads(state.read_text()) if state.exists() else {}
     report = monitor(pd.read_csv(folder / 'eval.csv'), pd.read_csv(folder / 'current.csv'),
                      incumbent, root / 'drift' / version)
-    publish_metrics(report)
+    publish_metrics(report, observed_at)
     alerts = any(report[k] for k in ('data_drift', 'concept_drift_signal', 'model_decay'))
     data_changed = prior.get('hashes', {}).get('train') != hashes['train']
     new_alert = alerts and prior.get('hashes', {}).get('current') != hashes['current']
