@@ -32,4 +32,15 @@ scripts/release.sh scoring-staging \
 
 CI по умолчанию воспроизводит модели на открытых данных. Для сборки строго из проверенных артефактов можно загрузить их через `dvc push scoring` в приватный бакет. Для GitHub Actions задай переменную репозитория `DVC_REMOTE` и секрет `DVC_AWS_CREDENTIALS` в формате AWS shared credentials с профилем `default`. На защищённой ветке `main` сборка возьмёт артефакты из бакета по `dvc.lock` вместо переобучения. Для ручной Docker-сборки используй `DVC_SOURCE=remote`, `DVC_REMOTE=s3://<bucket>/<prefix>` и BuildKit secret `--secret id=aws,src=<temporary-credentials-file>`. Данные обучения и DVC не попадают в итоговый образ API.
 
-После установки кластера запусти `deploy/monitoring/install.sh`. Grafana и Loki доступны внутри кластера. Настрой закрытый доступ к Grafana и получателя уведомлений Alertmanager через Secret. Перед включением production проверь, что Prometheus собирает метрики, Loki получает логи и Alertmanager отправляет тестовое уведомление. Terraform создаёт отдельную группу Cloud Logging. Логи API собирает Alloy и передаёт в Loki.
+После установки кластера запусти `deploy/monitoring/install.sh`. Grafana и Loki доступны внутри кластера. Логи API собирает Alloy и передаёт в Loki. Terraform создаёт отдельную группу Cloud Logging.
+
+Для уведомлений подготовь `alertmanager.yaml` с маршрутом и получателем. Путь к этому файлу передай в команду создания Secret. [Формат конфигурации Alertmanager](https://prometheus-operator.dev/docs/developer/alerting/)
+
+```bash
+kubectl create namespace monitoring
+kubectl -n monitoring create secret generic scoring-alertmanager \
+  --from-file=alertmanager.yaml=/secure/path/alertmanager.yaml
+ALERTMANAGER_CONFIG_SECRET=scoring-alertmanager deploy/monitoring/install.sh
+```
+
+Перед включением production настрой доступ к Grafana и проверь сбор метрик, поступление логов и доставку тестового уведомления.

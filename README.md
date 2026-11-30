@@ -50,4 +50,6 @@ python scripts/http_bench.py --out reports/local/benchmark-http.json
 
 Прошли пять тестов нового API, `terraform validate` и `helm lint`. Планы Terraform с имитацией провайдера прошли для кластеров с CPU и с CPU/GPU.
 
-Для запуска на компьютере облачные ключи не нужны. На стенде Yandex Cloud предстоит проверить S3 backend, деплой из GitHub Actions и доставку алертов.
+GitHub Actions проверяет Helm-релиз в одноразовом Kubernetes-кластере. Alertmanager отправил тестовое уведомление на локальный webhook.
+
+Для запуска на компьютере облачные ключи не нужны. На стенде Yandex Cloud предстоит проверить S3 backend, деплой и доставку алертов в рабочий канал.
