@@ -90,6 +90,27 @@ jobs:
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image \
               --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
           done
+      - name: Start a Kubernetes test cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: scoring-ci
+          node_image: kindest/node:v1.34.0
+          kubectl_version: v1.34.1
+          wait: 120s
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - name: Test the Helm release
+        run: |
+          set -euo pipefail
+          kind load docker-image scoring-api:ci scoring-frontend:ci --name scoring-ci
+          kubectl label node scoring-ci-control-plane workload=cpu
+          kubectl create namespace scoring-staging
+          openssl rand -hex 24 | tr -d '\n' | kubectl -n scoring-staging create secret generic scoring-auth --from-file=token=/dev/stdin
+          scripts/release.sh scoring-staging \
+            --set-string images.api=scoring-api:ci \
+            --set-string images.frontend=scoring-frontend:ci \
+            --set abPercentB=25
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_DEPLOY == 'true'
