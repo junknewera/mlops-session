@@ -1,0 +1,41 @@
+{
+  "airflow": "3.1.8",
+  "environment": "Docker Compose",
+  "architecture": "aarch64",
+  "command": "airflow dags test",
+  "dag": "credit_scoring_retrain",
+  "runs": {
+    "forced": {
+      "snapshot": "uci-demo",
+      "force": true,
+      "tasks": {
+        "inspect_data_and_drift": "success",
+        "train_validate_register": "success"
+      }
+    },
+    "repeated": {
+      "snapshot": "uci-demo",
+      "force": false,
+      "tasks": {
+        "inspect_data_and_drift": "skipped",
+        "train_validate_register": "skipped"
+      }
+    },
+    "shifted": {
+      "snapshot": "uci-shift-test",
+      "force": false,
+      "tasks": {
+        "inspect_data_and_drift": "success",
+        "train_validate_register": "success"
+      },
+      "data_drift": true,
+      "drift_share": 0.5833333333333334
+    }
+  },
+  "candidate": {
+    "version": "101903133a2ed360",
+    "evaluation_rows": 2996,
+    "roc_auc_onnx_fp32": 0.7684526700283123,
+    "roc_auc_onnx_int8": 0.7683725898447994
+  }
+}

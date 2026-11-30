@@ -1,0 +1,2 @@
+-r requirements-scoring.txt
+evidently==0.7.20

@@ -1,0 +1,26 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: deploy/docker/backend.Dockerfile
+    environment:
+      AB_PERCENT_B: "25"
+    ports: ["127.0.0.1:8000:8000"]
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/docker/frontend.Dockerfile
+    depends_on: [api]
+    ports: ["127.0.0.1:8080:8080"]
+  airflow:
+    profiles: [modelops]
+    build:
+      context: .
+      dockerfile: deploy/docker/airflow.Dockerfile
+    user: "${AIRFLOW_UID:-50000}:0"
+    volumes:
+      - ./reports/local/modelops:/opt/modelops
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    command: standalone
+    ports: ["127.0.0.1:8793:8080"]
