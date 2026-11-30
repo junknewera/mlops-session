@@ -9,3 +9,4 @@ RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/wh
 COPY --chown=airflow:root scoring/ scoring/
 COPY --chown=airflow:root deploy/airflow/scoring_dag.py /opt/airflow/dags/
 ENV PYTHONPATH=/opt/airflow/project MODELOPS_ROOT=/opt/modelops INCUMBENT_DIR=/opt/modelops/incumbent
+USER 50000:0
